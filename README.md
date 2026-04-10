@@ -15,6 +15,10 @@ A set of [Claude Code Skills](https://docs.anthropic.com/en/docs/claude-code/ski
 
 The killer feature: `/mentor-roundtable` -- put multiple mentors in a room and make them debate your problem. They don't just give different answers. They attack each other's entire worldview.
 
+[![Roundtable demo preview](docs/demo/roundtable-demo-hero.png)](docs/demo/roundtable-demo.html)
+
+> **[Live Demo (static HTML) -- open in browser](docs/demo/roundtable-demo.html)** · walkthrough of a real 3-mentor debate on 裸辞创业
+
 ## The Roundtable
 
 You type: `/mentor-roundtable 我存了20万，老婆不支持，但我恨死现在的工作了。该不该裸辞去创业？`
@@ -115,7 +119,7 @@ Talk to any mentor individually, or throw them all into the roundtable.
 
 ### Why 3 files beat a single prompt
 
-Most AI character systems stuff everything into one system prompt. mentor-forge splits each mentor into three files with distinct roles:
+Most AI character systems stuff everything into one system prompt. mentor-forge splits each mentor into three files with distinct roles, stored in the profiles directory:
 
 ```
 ~/.mentors/profiles/da-bing/
@@ -131,11 +135,76 @@ Most AI character systems stuff everything into one system prompt. mentor-forge 
 
 **fingerprints.json** -- The DNA test. Contains phrases the mentor always uses (`"错了就错了呗"`, `"不就行了嘛"`), sentence-level patterns, and anti-fingerprints: things they would **never** say (`"这是一个很好的问题"`, `"我理解你的感受"`). Anti-fingerprints are just as important as fingerprints -- they prevent the AI from defaulting to generic encouragement.
 
-**corrections.jsonl** -- The feedback loop. Every time a mentor says something out of character in a roundtable, you correct it. The correction gets saved and loaded in future sessions. The Skill gets better the more you use it.
+**corrections.jsonl** -- The feedback loop. Covered in detail below.
+
+### Inlined vs dynamic loading (honest disclosure)
+
+There are two paths that read the profile files, and they behave differently today:
+
+- **Individual mentor Skills** (`mentor-da-bing/SKILL.md`, `mentor-paul-graham/SKILL.md`, etc.) currently **inline** the persona + beliefs + fingerprints content directly into the Skill file. This is deliberate: it makes each Skill copy-paste portable (you can drop `mentor-da-bing/` into someone else's `~/.claude/skills/` without also shipping `~/.mentors/profiles/`), and it avoids a file-read dependency on every activation. The tradeoff: when you edit `~/.mentors/profiles/da-bing/persona.md`, the inlined Skill does **not** automatically pick up the change — you have to re-run `/mentor-create da-bing` to regenerate. Inlined Skills can be regenerated dynamically from the profile at any time; the inline form is a build artifact, not a source of truth.
+- **Roundtable** (`mentor-roundtable/SKILL.md`) uses the **dynamic** path. At runtime it reads persona.md + beliefs.md + fingerprints.json + corrections.jsonl straight from `~/.mentors/profiles/<slug>/` and injects them into each parallel agent's context. This is why edits to a profile take effect in the roundtable immediately but require a re-create for the individual Skill.
+
+If you want all mentors to behave dynamically, you can regenerate any individual Skill to be a thin shim that reads from `~/.mentors/profiles/<slug>/`. The current inlined form is the default because it optimizes for shareability over live-edit feedback.
+
+### How corrections.jsonl feeds back
+
+`corrections.jsonl` is the only file in the profile that is written by the system at runtime. It's how user feedback actually changes mentor behavior.
+
+**Format.** Append-only JSONL. One correction per line. Each line is a JSON object:
+
+```json
+{"ts": "2026-04-09T14:32:10Z", "type": "anti-fingerprint", "source": "roundtable-round2", "target": "大冰", "correction": "不要说'这是一个很好的问题'", "reason": "冰哥从来不客套，会直接追问事实"}
+{"ts": "2026-04-09T14:45:02Z", "type": "tone", "source": "mentor-da-bing", "target": "大冰", "correction": "语气再糙一点，不要像客服", "reason": "用户反馈说当前回应像AI"}
+```
+
+Fields:
+- `ts` — ISO timestamp
+- `type` — one of `anti-fingerprint` / `fingerprint` / `tone` / `belief` / `workflow` / `other`
+- `source` — which Skill surfaced the correction (`roundtable-round1`, `roundtable-round2`, `mentor-<slug>`)
+- `target` — which mentor the correction applies to
+- `correction` — the actual instruction, in the user's own words
+- `reason` — why (optional but recommended)
+
+**Read ordering.** When a mentor Skill activates (or when roundtable loads an agent), the context is assembled in this order:
+
+1. persona.md
+2. beliefs.md
+3. fingerprints.json
+4. **corrections.jsonl (appended LAST, so it has highest priority)**
+
+Because corrections are appended last, they override anything earlier in the context that contradicts them. If `persona.md` says "大冰 uses gentle humor" and `corrections.jsonl` says "never soften criticism", the correction wins.
+
+**Conflict resolution.** Latest wins. If two corrections contradict each other, the one with the later `ts` is the effective instruction. We don't delete old corrections — keeping them gives us an audit trail and lets us cluster them later.
+
+**When corrections apply.** Immediately in the current session. The moment you type `纠正 大冰: 他不会这么说`, the correction is written to disk and will be loaded on the next mentor activation in the same session. There's no "retrain" step.
+
+**Future work.** Once `corrections.jsonl` accumulates enough entries for a mentor, the plan is to cluster them (by `type` and by semantic similarity) and fold them back into `persona.md` / `fingerprints.json` as new anti-fingerprints or updated rules. That's not implemented yet — today, corrections live only in the JSONL and are loaded fresh on every activation.
 
 ### Roundtable architecture
 
-The roundtable runs 6 parallel agents (3 in Round 1, 3 in Round 2). Each agent gets the full persona + beliefs + fingerprints for its mentor. In Round 1, agents can't see each other. In Round 2, each agent gets all Round 1 responses but only plays one mentor. This prevents personality bleed while enabling genuine critique.
+The roundtable runs 6 parallel agents (3 in Round 1, 3 in Round 2) plus 1 closing pass. Each agent gets the full persona + beliefs + fingerprints + corrections for its mentor, loaded dynamically from `~/.mentors/profiles/<slug>/`. In Round 1, agents can't see each other. In Round 2, each agent gets all Round 1 responses but only plays one mentor. This prevents personality bleed while enabling genuine critique.
+
+### Cost and time estimates
+
+Rough numbers from real runs. Your mileage will vary with network, model, and video count.
+
+**Roundtable execution (per call):**
+- Wall clock: ~2-4 minutes (6 parallel Agent subagents + 1 closing pass)
+- Input tokens: ~15K-25K (3 personas + 3 belief files + 3 fingerprint files + conversation history)
+- Output tokens: ~3K-5K across all rounds
+- Rough cost on Claude Opus: ~$0.10-0.20 per roundtable
+
+**Forge pipeline (full `/mentor-forge <name>` run, ~10 videos):**
+- Total wall clock: ~20-40 minutes end-to-end
+  - **Ingest** (download + transcribe): 5-15 min. Depends on ASR backend — Apple Silicon local Whisper is ~10 min for 10 videos, an RTX 3060 remote worker is ~2 min, DashScope cloud ASR is somewhere in between.
+  - **Analyze** (3-round LLM extraction of persona + beliefs + fingerprints): 10-15 min. This is the expensive step — each round processes all transcripts.
+  - **Create** (SKILL.md generation + registration + 3-question smoke test): 2-5 min.
+- LLM token cost for analyze+create on Opus: roughly $2-5 per mentor depending on transcript volume. More transcripts = better mentor but higher cost.
+
+**Individual mentor call (e.g. `/mentor-da-bing ...`):**
+- Wall clock: ~15-40 seconds for a single-turn response
+- Tokens: ~5K-8K input + ~1K-2K output
+- Cost: under $0.05 per call on Opus
 
 ---
 
