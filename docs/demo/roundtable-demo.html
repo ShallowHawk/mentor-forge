@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="mentor-forge 圆桌辩论 demo — 三位AI导师围绕一个真实人生问题展开辩论">
+<title>mentor-forge · 圆桌辩论 Demo</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --bg-elev: #161a22;
+    --bg-elev-2: #1d222d;
+    --border: #262b38;
+    --border-strong: #363c4c;
+    --text: #e6e8ee;
+    --text-dim: #9aa0b0;
+    --text-mute: #6b7080;
+    --accent: #ffd24d;
+
+    /* Mentor brand colors */
+    --bing: #ef4444;
+    --bing-soft: rgba(239, 68, 68, 0.12);
+    --bing-border: rgba(239, 68, 68, 0.35);
+
+    --dan: #3b82f6;
+    --dan-soft: rgba(59, 130, 246, 0.12);
+    --dan-border: rgba(59, 130, 246, 0.35);
+
+    --miao: #10b981;
+    --miao-soft: rgba(16, 185, 129, 0.12);
+    --miao-border: rgba(16, 185, 129, 0.35);
+
+    --clash: #f59e0b;
+    --clash-bg: rgba(245, 158, 11, 0.08);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f8fa;
+      --bg-elev: #ffffff;
+      --bg-elev-2: #fafbfd;
+      --border: #e6e8ee;
+      --border-strong: #d1d5dd;
+      --text: #0f1115;
+      --text-dim: #52586a;
+      --text-mute: #8a90a0;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+                 "Helvetica Neue", "Microsoft YaHei", "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "kern", "liga";
+  }
+
+  .page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding: 16px 0 48px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-elev);
+    margin-bottom: 20px;
+  }
+
+  .brand .dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  h1 {
+    font-size: 32px;
+    font-weight: 700;
+    margin: 0 0 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 15px;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  /* Question block */
+  .question-block {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 12px;
+    padding: 22px 26px;
+    margin-bottom: 44px;
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  .question-block .prompt {
+    color: var(--text-mute);
+    font-size: 13px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .question-block .prompt::before {
+    content: "▸";
+    color: var(--accent);
+  }
+
+  .question-block .cmd {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .question-block .q {
+    color: var(--text);
+    font-size: 16px;
+    font-family: inherit;
+  }
+
+  /* Round heading */
+  .round {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 56px 0 28px;
+  }
+
+  .round-number {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    color: var(--text-mute);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-elev);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .round-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .round-desc {
+    color: var(--text-mute);
+    font-size: 13px;
+    margin-left: auto;
+    font-style: italic;
+  }
+
+  .round-divider {
+    height: 1px;
+    background: linear-gradient(to right, var(--border-strong), transparent);
+    margin: 0 0 24px;
+  }
+
+  /* Mentor card */
+  .mentor-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 20px;
+    overflow: hidden;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .mentor-card:hover {
+    transform: translateY(-1px);
+  }
+
+  .mentor-card.bing { border-left: 4px solid var(--bing); }
+  .mentor-card.dan  { border-left: 4px solid var(--dan);  }
+  .mentor-card.miao { border-left: 4px solid var(--miao); }
+
+  .mentor-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 22px 8px;
+  }
+
+  .avatar {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    flex-shrink: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .mentor-card.bing .avatar {
+    background: var(--bing-soft);
+    color: var(--bing);
+    border: 1.5px solid var(--bing-border);
+  }
+  .mentor-card.dan .avatar {
+    background: var(--dan-soft);
+    color: var(--dan);
+    border: 1.5px solid var(--dan-border);
+  }
+  .mentor-card.miao .avatar {
+    background: var(--miao-soft);
+    color: var(--miao);
+    border: 1.5px solid var(--miao-border);
+  }
+
+  .mentor-meta { flex: 1; min-width: 0; }
+
+  .mentor-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .mentor-tag {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+  }
+
+  .mentor-card.bing .mentor-tag { background: var(--bing-soft); color: var(--bing); }
+  .mentor-card.dan .mentor-tag  { background: var(--dan-soft);  color: var(--dan);  }
+  .mentor-card.miao .mentor-tag { background: var(--miao-soft); color: var(--miao); }
+
+  .mentor-domain {
+    font-size: 12px;
+    color: var(--text-mute);
+    margin-top: 2px;
+  }
+
+  .timestamp {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    color: var(--text-mute);
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-elev-2);
+    flex-shrink: 0;
+  }
+
+  .mentor-body {
+    padding: 8px 22px 22px;
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.72;
+  }
+
+  .mentor-body p {
+    margin: 0 0 10px;
+  }
+
+  .mentor-body p:last-child { margin-bottom: 0; }
+
+  /* Clash quote — when a mentor directly quotes another */
+  .clash {
+    display: inline-block;
+    background: var(--clash-bg);
+    border-bottom: 1.5px solid var(--clash);
+    padding: 1px 6px 2px;
+    border-radius: 3px;
+    color: var(--text);
+    font-weight: 500;
+    position: relative;
+  }
+
+  .clash::before {
+    content: "⚔";
+    position: absolute;
+    left: -18px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--clash);
+    opacity: 0.8;
+  }
+
+  /* Closing questions */
+  .closing-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .closing-card.bing { border-left: 3px solid var(--bing); }
+  .closing-card.dan  { border-left: 3px solid var(--dan);  }
+  .closing-card.miao { border-left: 3px solid var(--miao); }
+
+  .closing-who {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .closing-card.bing .closing-who { color: var(--bing); }
+  .closing-card.dan .closing-who  { color: var(--dan);  }
+  .closing-card.miao .closing-who { color: var(--miao); }
+
+  .closing-who::before {
+    content: "→";
+    opacity: 0.6;
+  }
+
+  .closing-body {
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 72px;
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-mute);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  footer a {
+    color: var(--text-dim);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border-strong);
+    transition: color 0.15s;
+  }
+
+  footer a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .disclaimer {
+    font-size: 11px;
+    color: var(--text-mute);
+    font-style: italic;
+    margin-top: 18px;
+    max-width: 540px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    padding: 18px 20px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 44px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .legend-dot.bing { background: var(--bing); }
+  .legend-dot.dan  { background: var(--dan);  }
+  .legend-dot.miao { background: var(--miao); }
+  .legend-dot.clash {
+    background: var(--clash-bg);
+    border: 1.5px solid var(--clash);
+  }
+
+  /* Mobile */
+  @media (max-width: 640px) {
+    .page { padding: 28px 16px 60px; }
+    h1 { font-size: 24px; }
+    .subtitle { font-size: 14px; }
+
+    .question-block { padding: 18px; }
+    .question-block .q { font-size: 14px; }
+
+    .round { flex-wrap: wrap; gap: 10px; margin: 44px 0 22px; }
+    .round-title { font-size: 18px; }
+    .round-desc { margin-left: 0; width: 100%; font-size: 12px; }
+
+    .mentor-header { padding: 16px 18px 6px; flex-wrap: wrap; }
+    .mentor-body { padding: 8px 18px 20px; font-size: 14px; }
+    .avatar { width: 38px; height: 38px; font-size: 14px; }
+    .mentor-name { font-size: 15px; }
+    .timestamp { order: 3; width: 100%; text-align: left; margin-top: 4px; }
+
+    .closing-card { padding: 16px 18px; }
+    .closing-body { font-size: 14px; }
+
+    .legend { padding: 14px; gap: 12px; font-size: 11px; }
+
+    .clash::before { display: none; }
+  }
+
+  /* Print */
+  @media print {
+    body { background: #fff; color: #000; }
+    .mentor-card, .closing-card, .question-block, .legend { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      mentor-forge · roundtable demo
+    </div>
+    <h1>三位导师，一个问题，四分钟辩论</h1>
+    <p class="subtitle">
+      从真人视频中提取思维系统，让他们同时回答你的问题，然后互相拆解对方的世界观。
+    </p>
+  </header>
+
+  <div class="question-block">
+    <div class="prompt"><span class="cmd">/mentor-roundtable</span></div>
+    <div class="q">我存了20万，老婆不支持，但我恨死现在的工作了。该不该裸辞去创业？</div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="legend-dot bing"></span>大冰 · 人生 / 关系</div>
+    <div class="legend-item"><span class="legend-dot dan"></span>Dan Koe · 一人企业</div>
+    <div class="legend-item"><span class="legend-dot miao"></span>HRBP 喵教官 · 职场</div>
+    <div class="legend-item"><span class="legend-dot clash"></span>直接引用 / 对线</div>
+  </div>
+
+  <!-- ROUND 1 -->
+  <div class="round">
+    <span class="round-number">Round 1</span>
+    <h2 class="round-title">各自独立作答</h2>
+    <span class="round-desc">三位导师看不到彼此</span>
+  </div>
+  <div class="round-divider"></div>
+
+  <article class="mentor-card bing">
+    <div class="mentor-header">
+      <div class="avatar">冰</div>
+      <div class="mentor-meta">
+        <div class="mentor-name">
+          大冰
+          <span class="mentor-tag">107 videos</span>
+        </div>
+        <div class="mentor-domain">签名动作：快问快答追事实，然后重新定义你的问题</div>
+      </div>
+      <div class="timestamp">00:14</div>
+    </div>
+    <div class="mentor-body">
+      <p>听我讲。你先别急着辞。你说存了20万，你一个月家庭开销多少？有没有房贷车贷？你老婆不支持——她不支持你辞职还是不支持你创业？这俩不是一件事。</p>
+      <p>你老婆如果是不支持你辞职，那你得先问她：你是怕我没收入，还是怕我失败？怕没收入，好办，算账。怕失败，难办，那是信任问题，不是创业问题。</p>
+      <p>错了就错了呗，但你得先把数字算清楚。20万，一个月开销8000的话，你能撑25个月。一个月开销20000的话，你能撑10个月。这两个数字背后是两种完全不同的人生。</p>
+    </div>
+  </article>
+
+  <article class="mentor-card dan">
+    <div class="mentor-header">
+      <div class="avatar">DK</div>
+      <div class="mentor-meta">
+        <div class="mentor-name">
+          Dan Koe
+          <span class="mentor-tag">10 videos</span>
+        </div>
+        <div class="mentor-domain">Signature move: reframe everything through the one-person business lens</div>
+      </div>
+      <div class="timestamp">00:17</div>
+    </div>
+    <div class="mentor-body">
+      <p>Here's what nobody tells you about quitting your job: the real question isn't whether to quit. It's whether you've already started building.</p>
+      <p>你说你恨你的工作 — okay, but what are you doing between 6pm and midnight? The one-person business (一人企业) starts <em>while you still have a paycheck</em>. Not after. Your 20万 isn't runway for a business — it's runway for your identity crisis.</p>
+      <p>If you've shipped nothing in the last 90 days — no writing, no product, no audience, no proof anyone wants what you'd sell — then quitting doesn't make you an entrepreneur. It makes you an unemployed person with savings.</p>
+    </div>
+  </article>
+
+  <article class="mentor-card miao">
+    <div class="mentor-header">
+      <div class="avatar">喵</div>
+      <div class="mentor-meta">
+        <div class="mentor-name">
+          HRBP 喵教官
+          <span class="mentor-tag">30+ videos</span>
+        </div>
+        <div class="mentor-domain">签名动作：把你放到阿里 P4-P11 职级坐标上，告诉你真实段位</div>
+      </div>
+      <div class="timestamp">00:19</div>
+    </div>
+    <div class="mentor-body">
+      <p>这个问题咱们必须得掰清楚一件事。你恨你的工作——是恨这个岗位，还是恨这个行业，还是你根本就还没到能判断好坏的层次？这三个情况对应三种完全不同的答案。</p>
+      <p>苗哥问你一个问题：你觉得你现在在 P 几？能独立带项目吗？能自己定义问题吗？还是你手上的每一件事都得有人告诉你怎么干？如果你是 P5 以下，那你讨厌的不是你的工作，是你自己还没长出判断力。</p>
+      <p>职场人最容易犯的错误就是把"我不爽"误诊成"行业不行"。这两件事的处方完全相反。</p>
+    </div>
+  </article>
+
+  <!-- ROUND 2 -->
+  <div class="round">
+    <span class="round-number">Round 2</span>
+    <h2 class="round-title">互相拆解世界观</h2>
+    <span class="round-desc">每位导师看到其他人的 Round 1 回复后开火</span>
+  </div>
+  <div class="round-divider"></div>
+
+  <article class="mentor-card bing">
+    <div class="mentor-header">
+      <div class="avatar">冰</div>
+      <div class="mentor-meta">
+        <div class="mentor-name">
+          大冰
+          <span class="mentor-tag">→ 反驳 Dan Koe</span>
+        </div>
+        <div class="mentor-domain">直接点名 Dan Koe 的一人企业框架</div>
+      </div>
+      <div class="timestamp">01:42</div>
+    </div>
+    <div class="mentor-body">
+      <p>Dan Koe 说什么 <span class="clash">"the one-person business starts while you still have a paycheck"</span>——你这个一人公司的理论，说白了就是让人当个体户。你知道个体户头三年的死亡率多高吗？</p>
+      <p>你在国外那套自媒体博主的玩法，放在一个有老婆、有 20万存款、有房贷压力的中国中年男人身上，就是胡闹。他不是在硅谷咖啡馆里写 newsletter，他是要养家。</p>
+      <p>还有苗哥说的"P 几"，我也听着别扭。你要真活明白了，哪还需要一个职级来定义自己？职级是公司发给你的，不是你本人。</p>
+    </div>
+  </article>
+
+  <article class="mentor-card dan">
+    <div class="mentor-header">
+      <div class="avatar">DK</div>
+      <div class="mentor-meta">
+        <div class="mentor-name">
+          Dan Koe
+          <span class="mentor-tag">→ counters 大冰</span>
+        </div>
+        <div class="mentor-domain">Challenges the "protect the money" framing</div>
+      </div>
+      <div class="timestamp">01:58</div>
+    </div>
+    <div class="mentor-body">
+      <p>大冰 says <span class="clash">"先把20万守住，先算清楚数字"</span> — and I get the instinct to protect. But here's what's fundamentally wrong with that framework: it assumes the only risk is losing money. The actual risk is losing time.</p>
+      <p>20万 will buy you 10-25 months of survival. Okay. But 10 years of working a job you hate will cost you something no amount of money can buy back — your twenties, your energy, the window where your brain is still plastic enough to learn new things fast.</p>
+      <p>大冰's math is correct. His framing is wrong. He's optimizing for "how long can I survive without working" when the real question is "how fast can I get to work I don't want to escape from."</p>
+    </div>
+  </article>
+
+  <article class="mentor-card miao">
+    <div class="mentor-header">
+      <div class="avatar">喵</div>
+      <div class="mentor-meta">
+        <div class="mentor-name">
+          HRBP 喵教官
+          <span class="mentor-tag">→ 同时怼两人</span>
+        </div>
+        <div class="mentor-domain">承认大冰一半，反对 Dan Koe 全部</div>
+      </div>
+      <div class="timestamp">02:14</div>
+    </div>
+    <div class="mentor-body">
+      <p>我很理解大冰说的 <span class="clash">"先算清楚数字"</span>，这个逻辑我认。但大冰，你每次都说"先解决生存"——你从来不给人一个判断标准，什么叫生存问题解决了？这个人攒了20万就算解决了吗？50万？还是说得等到不用为钱焦虑？那是一辈子都到不了的彼岸。</p>
+      <p>Dan Koe 说的 <span class="clash">"losing time is the real risk"</span>，这句话对年轻人是毒药。苗哥十年 HRBP 看下来，大多数"我恨我的工作"的根因不是工作本身，是这个人在这个岗位上没有任何成长增量。你换一个地方，三个月以后你会恨那个新工作。</p>
+      <p>真正的处方不是"辞职 or 不辞职"。是先做一次能力盘点——你能独立交付什么？你过去两年长出了什么新能力？如果答案是"没有"，那你不是该辞职的人，你是该先成为一个值得被任何公司雇佣的人。</p>
+    </div>
+  </article>
+
+  <!-- CLOSING -->
+  <div class="round">
+    <span class="round-number">Closing</span>
+    <h2 class="round-title">各自留给你一个无法回避的追问</h2>
+    <span class="round-desc">三个问题，不准滑水</span>
+  </div>
+  <div class="round-divider"></div>
+
+  <div class="closing-card bing">
+    <div class="closing-who">大冰</div>
+    <div class="closing-body">
+      你说存了20万。你老婆一个月花多少？你算过这20万够你们家撑几个月吗？算清楚了再来找冰哥。别跟我扯什么"追求理想"，先把日子过明白。
+    </div>
+  </div>
+
+  <div class="closing-card dan">
+    <div class="closing-who">Dan Koe</div>
+    <div class="closing-body">
+      You said you hate your job. But what have you built in the last 90 days outside of work? If the answer is nothing — quitting isn't your problem. Starting is. And you don't need permission, or savings, or your wife's approval to start. You need two free hours tonight.
+    </div>
+  </div>
+
+  <div class="closing-card miao">
+    <div class="closing-who">HRBP 喵教官</div>
+    <div class="closing-body">
+      你觉得你在 P 几？如果你连"为什么做这份工作"都说不出来，你现在的问题不是该不该裸辞，是该不该先搞清楚自己的能力在哪个层次。别把成长问题伪装成选择问题。
+    </div>
+  </div>
+
+  <footer>
+    <p>
+      三位导师并行运行，各自加载独立的 persona + beliefs + fingerprints。<br>
+      Round 1 互不可见，Round 2 引用彼此原话。
+    </p>
+    <p style="margin-top: 18px;">
+      <a href="https://github.com/shallowhawk/mentor-forge">github.com/shallowhawk/mentor-forge</a>
+    </p>
+    <p class="disclaimer">
+      以上观点基于博主公开视频内容的 AI 模拟，不代表博主本人立场。<br>
+      All mentor outputs are AI simulations based on public video content and do not represent the views of the actual individuals.
+    </p>
+  </footer>
+
+</div>
+</body>
+</html>
